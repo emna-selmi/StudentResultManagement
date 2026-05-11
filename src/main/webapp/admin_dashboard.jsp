@@ -1,0 +1,93 @@
+<%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
+<%@ page import="java.sql.*" %>
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Admin Dashboard - Management System</title>
+<style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f0f2f5; margin: 0; padding: 20px; }
+    .container { max-width: 900px; margin: auto; }
+    .header { background: #2c3e50; color: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; }
+    .card { background: white; padding: 25px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); margin-bottom: 20px; }
+    h2 { color: #2c3e50; margin-top: 0; border-bottom: 2px solid #eee; padding-bottom: 10px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .form-group { margin-bottom: 15px; }
+    label { display: block; margin-bottom: 5px; font-weight: bold; color: #555; }
+    input, select { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; }
+    .btn { padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; color: white; }
+    .btn-add { background-color: #27ae60; width: 100%; }
+    .btn-add:hover { background-color: #219150; }
+    .btn-logout { background-color: #e74c3c; text-decoration: none; font-size: 14px; }
+    .msg { padding: 10px; margin-bottom: 10px; border-radius: 4px; text-align: center; }
+    .success { background: #d4edda; color: #155724; }
+</style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>Admin Dashboard</h1>
+        <a href="logoutServlet" class="btn btn-logout">Logout</a>
+    </div>
+
+    <% if(request.getAttribute("message") != null) { %>
+        <div class="msg success"><%= request.getAttribute("message") %></div>
+    <% } %>
+
+    <div class="form-grid">
+        <div class="card">
+            <h2>Add New Student</h2>
+            <form action="AddDataServlet" method="post">
+                <input type="hidden" name="action" value="addStudent">
+                <div class="form-group">
+                    <label>Student ID</label>
+                    <input type="text" name="studentId" placeholder="e.g. STU101" required>
+                </div>
+                <div class="form-group">
+                    <label>Full Name</label>
+                    <input type="text" name="studentName" required>
+                </div>
+                <div class="form-group">
+                    <label>Default Password</label>
+                    <input type="password" name="password" required>
+                </div>
+                <button type="submit" class="btn btn-add">Register Student</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>Assign Marks</h2>
+            <form action="AddDataServlet" method="post">
+                <input type="hidden" name="action" value="addMarks">
+                <div class="form-group">
+                    <label>Student ID</label>
+                    <input type="text" name="studentId" placeholder="Enter Student ID" required>
+                </div>
+                <div class="form-group">
+                    <label>Subject</label>
+                    <select name="subjectId" required>
+                        <option value="1">Mathematics</option>
+                        <option value="2">Java Programming</option>
+                        <option value="3">Database Management</option>
+                        <option value="4">Web Development</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Marks (0-20)</label>
+                    <input type="number" name="marks" step="0.01" min="0" max="100" required>
+                </div>
+                <button type="submit" class="btn btn-add" style="background-color: #2980b9;">Submit Result</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card" style="text-align: center;">
+        <a href="search_results.jsp" style="color: #2980b9; text-decoration: none; font-weight: bold;">
+           View and Search All Student Records
+        </a>
+    </div>
+</div>
+
+</body>
+</html>
