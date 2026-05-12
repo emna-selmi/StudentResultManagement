@@ -46,8 +46,14 @@
                     Class.forName("com.mysql.cj.jdbc.Driver");
                     Connection con = DriverManager.getConnection("jdbc:mysql://localhost:3306/student_management", "root", "");
                     
-                    // Complex Query: Get student info + Average marks + Rank them
-                    String sql = "SELECT s.student_id, s.name, AVG(r.marks) as average, " +
+               
+                    int totalSystemSubjects = 0;
+                    Statement stmtSub = con.createStatement();
+                    ResultSet rsSub = stmtSub.executeQuery("SELECT COUNT(*) FROM subjects");
+                    if(rsSub.next()) totalSystemSubjects = rsSub.getInt(1);
+
+                   
+                    String sql = "SELECT s.student_id, s.name, AVG(r.marks) as average, COUNT(r.marks) as marks_count, " +
                                  "RANK() OVER (ORDER BY AVG(r.marks) DESC) as ranking " +
                                  "FROM students s " +
                                  "LEFT JOIN results r ON s.student_id = r.student_id ";
@@ -66,22 +72,40 @@
 
                     ResultSet rs = pst.executeQuery();
                     while(rs.next()) {
+                        int studentMarksCount = rs.getInt("marks_count");
                         double avg = rs.getDouble("average");
+                        boolean isComplete = (studentMarksCount == totalSystemSubjects && totalSystemSubjects > 0);
             %>
                 <tr>
-                    <td><span class="rank-badge">#<%= rs.getInt("ranking") %></span></td>
+                    <td>
+                        <% if(isComplete) { %>
+                            <span class="rank-badge">#<%= rs.getInt("ranking") %></span>
+                        <% } else { %>
+                            <span style="color: #95a5a6; font-size: 11px;">Pending</span>
+                        <% } %>
+                    </td>
                     <td><%= rs.getString("student_id") %></td>
                     <td><%= rs.getString("name") %></td>
-                    <td><%= (avg > 0) ? String.format("%.2f", avg) : "N/A" %></td>
                     <td>
-                        <a href="view_results.jsp?id=<%= rs.getString("student_id") %>" style="color: #3498db; text-decoration: none;">View Full Details</a>
+                        <% if(isComplete) { %>
+                            <strong><%= String.format("%.2f", avg) %></strong>
+                        <% } else { %>
+                            <em style="color: #e67e22; font-size: 12px;">Incomplete (<%= studentMarksCount %>/<%= totalSystemSubjects %>)</em>
+                        <% } %>
+                    </td>
+                    <td>
+                        <a href="view_results.jsp?id=<%= rs.getString("student_id") %>" style="color: #3498db; margin-right: 10px;">View</a>
+                        <a href="edit_student.jsp?id=<%= rs.getString("student_id") %>" style="color: #f39c12;">Edit</a>
+                        <a href="UpdateDeleteServlet?action=delete&id=<%= rs.getString("student_id") %>" 
+                            style="color: #e74c3c;" 
+                            onclick="return confirm('Are you sure you want to delete this student?')">Delete</a>
                     </td>
                 </tr>
             <%
                     }
                     con.close();
                 } catch(Exception e) {
-                    out.println("<tr><td colspan='5'>Error loading data: " + e.getMessage() + "</td></tr>");
+                    out.println("<tr><td colspan='5'>Error: " + e.getMessage() + "</td></tr>");
                 }
             %>
         </tbody>
@@ -89,6 +113,5 @@
     <br>
     <a href="admin_dashboard.jsp" style="text-decoration: none; color: #7f8c8d;">← Back to Dashboard</a>
 </div>
-
 </body>
 </html>

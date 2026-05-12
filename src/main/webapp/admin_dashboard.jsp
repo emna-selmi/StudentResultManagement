@@ -1,5 +1,13 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
 <%@ page import="java.sql.*" %>
+<%
+    // SECURITY CHECK: Ensure only admins can see this page
+    String role = (String) session.getAttribute("role");
+    if (role == null || !role.equals("admin")) {
+        response.sendRedirect("login.jsp?status=unauthorized");
+        return;
+    }
+%>
 <!DOCTYPE html>
 <html>
 <head>
@@ -18,9 +26,12 @@
     .btn { padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; color: white; }
     .btn-add { background-color: #27ae60; width: 100%; }
     .btn-add:hover { background-color: #219150; }
-    .btn-logout { background-color: #e74c3c; text-decoration: none; font-size: 14px; }
-    .msg { padding: 10px; margin-bottom: 10px; border-radius: 4px; text-align: center; }
-    .success { background: #d4edda; color: #155724; }
+    .btn-logout { background-color: #e74c3c; text-decoration: none; font-size: 14px; padding: 8px 15px; border-radius: 4px; color: white; }
+    
+    .msg-box { padding: 15px; margin-bottom: 20px; border-radius: 6px; text-align: center; font-weight: 600; border: 1px solid transparent; }
+    .status-success { background-color: #d4edda; color: #155724; border-color: #c3e6cb; }
+    .status-duplicate { background-color: #fff3cd; color: #856404; border-color: #ffeeba; }
+    .status-error { background-color: #f8d7da; color: #721c24; border-color: #f5c6cb; }
 </style>
 </head>
 <body>
@@ -28,30 +39,31 @@
 <div class="container">
     <div class="header">
         <h1>Admin Dashboard</h1>
-        <a href="logoutServlet" class="btn btn-logout">Logout</a>
+        <a href="logoutServlet" class="btn-logout">Logout</a>
     </div>
 
-    <% if(request.getAttribute("message") != null) { %>
-        <div class="msg success"><%= request.getAttribute("message") %></div>
-    <% } %>
+    <%
+        String status = request.getParameter("status");
+        if (status != null) {
+            String displayMsg = "";
+            String cssClass = "msg-box";
+            if ("success".equals(status)) { displayMsg = "✔ Operation successful!"; cssClass += " status-success"; }
+            else if ("duplicate".equals(status)) { displayMsg = "✖ Error: This student already has a mark for this subject!"; cssClass += " status-duplicate"; }
+            else if ("error".equals(status)) { displayMsg = "⚠ An error occurred. Please check your data."; cssClass += " status-error"; }
+
+            if (!displayMsg.isEmpty()) {
+    %>
+        <div class="<%= cssClass %>"><%= displayMsg %></div>
+    <% } } %>
 
     <div class="form-grid">
         <div class="card">
             <h2>Add New Student</h2>
             <form action="AddDataServlet" method="post">
                 <input type="hidden" name="action" value="addStudent">
-                <div class="form-group">
-                    <label>Student ID</label>
-                    <input type="text" name="studentId" placeholder="e.g. STU101" required>
-                </div>
-                <div class="form-group">
-                    <label>Full Name</label>
-                    <input type="text" name="studentName" required>
-                </div>
-                <div class="form-group">
-                    <label>Default Password</label>
-                    <input type="password" name="password" required>
-                </div>
+                <div class="form-group"><label>Student ID</label><input type="text" name="studentId" required></div>
+                <div class="form-group"><label>Full Name</label><input type="text" name="studentName" required></div>
+                <div class="form-group"><label>Default Password</label><input type="password" name="password" required></div>
                 <button type="submit" class="btn btn-add">Register Student</button>
             </form>
         </div>
@@ -60,10 +72,7 @@
             <h2>Assign Marks</h2>
             <form action="AddDataServlet" method="post">
                 <input type="hidden" name="action" value="addMarks">
-                <div class="form-group">
-                    <label>Student ID</label>
-                    <input type="text" name="studentId" placeholder="Enter Student ID" required>
-                </div>
+                <div class="form-group"><label>Student ID</label><input type="text" name="studentId" required></div>
                 <div class="form-group">
                     <label>Subject</label>
                     <select name="subjectId" required>
@@ -73,18 +82,15 @@
                         <option value="4">Web Development</option>
                     </select>
                 </div>
-                <div class="form-group">
-                    <label>Marks (0-20)</label>
-                    <input type="number" name="marks" step="0.01" min="0" max="100" required>
-                </div>
+                <div class="form-group"><label>Marks (0-20)</label><input type="number" name="marks" step="0.01" min="0" max="20" required></div>
                 <button type="submit" class="btn btn-add" style="background-color: #2980b9;">Submit Result</button>
             </form>
         </div>
     </div>
 
-    <div class="card" style="text-align: center;">
-        <a href="search_results.jsp" style="color: #2980b9; text-decoration: none; font-weight: bold;">
-           View and Search All Student Records
+    <div class="card" style="text-align: center; border-top: 4px solid #3498db;">
+        <a href="search_results.jsp" style="color: #2980b9; text-decoration: none; font-weight: bold; font-size: 18px;">
+           View and Search Student Rankings
         </a>
     </div>
 </div>

@@ -23,20 +23,20 @@ public class SearchServlet extends HttpServlet {
     protected void doGet(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
         String searchQuery = request.getParameter("query");
         
-        // List to store the results as Maps for easy transfer to JSP
+        // List to store the results as map for easy transfer to jsp
         List<Map<String, Object>> studentList = new ArrayList<>();
 
         try {
             Class.forName("com.mysql.cj.jdbc.Driver");
             Connection con = DriverManager.getConnection("jdbc:mysql://localhost:3306/student_management", "root", "");
 
-            // SQL Query using RANK() to handle the ranking system automatically
+       
             String sql = "SELECT s.student_id, s.name, AVG(r.marks) as average, " +
-                         "RANK() OVER (ORDER BY AVG(r.marks) DESC) as ranking " +
+                         "RANK() OVER (ORDER BY AVG(r.marks) DESC) as ranking " +//to handle the ranking system automatiquement
                          "FROM students s " +
                          "LEFT JOIN results r ON s.student_id = r.student_id ";
 
-            // If a search query is provided, filter by Name (using LIKE) or ID
+            // si cv allors , filter by name like or id
             if (searchQuery != null && !searchQuery.trim().isEmpty()) {
                 sql += "WHERE s.name LIKE ? OR s.student_id = ? ";
             }

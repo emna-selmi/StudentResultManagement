@@ -23,105 +23,86 @@
 
 <div class="container">
     <%
-        // 1. PRIORITY LOGIC: Check URL ID (for Admin) vs Session ID (for Student)
         String studentId = request.getParameter("id");
         String loggedInUser = (String) session.getAttribute("user");
+        String userRole = (String) session.getAttribute("role"); // Assuming role is stored in session
 
-        if (studentId == null || studentId.trim().isEmpty()) {
-            studentId = loggedInUser;
-        }
-
-        if (studentId == null) {
-            response.sendRedirect("login.jsp");
-            return;
-        }
+        if (studentId == null || studentId.trim().isEmpty()) studentId = loggedInUser;
+        if (studentId == null) { response.sendRedirect("login.jsp"); return; }
         
         double totalMarks = 0;
         int subjectCount = 0;
         int currentRank = 0;
+        int totalSystemSubjects = 0;
         String studentName = "";
+
+        try {
+            Class.forName("com.mysql.cj.jdbc.Driver");
+            Connection con = DriverManager.getConnection("jdbc:mysql://localhost:3306/student_management", "root", "");
+            
+            Statement stCount = con.createStatement();
+            ResultSet rsCount = stCount.executeQuery("SELECT COUNT(*) FROM subjects");
+            if(rsCount.next()) totalSystemSubjects = rsCount.getInt(1);
+
+            String query = "SELECT * FROM (" +
+                           "  SELECT s.name, s.student_id, sub.subject_name, r.marks, " +
+                           "  RANK() OVER (ORDER BY (SELECT AVG(marks) FROM results WHERE student_id = s.student_id) DESC) as global_rank " +
+                           "  FROM students s " +
+                           "  JOIN results r ON s.student_id = r.student_id " +
+                           "  JOIN subjects sub ON r.subject_id = sub.id" +
+                           ") as ranked_data WHERE student_id = ?";
+            
+            PreparedStatement pst = con.prepareStatement(query);
+            pst.setString(1, studentId);
+            ResultSet rs = pst.executeQuery();
     %>
 
     <div class="header-flex">
         <h1>Student Transcript</h1>
         <div class="rank-badge" id="rankPlaceholder">Rank: Calculating...</div>
     </div>
-    <p><strong>Viewing Record for:</strong> <%= studentId %></p>
 
     <table>
-        <thead>
-            <tr>
-                <th>Subject Name</th>
-                <th>Marks Obtained</th>
-                <th>Status</th>
-            </tr>
-        </thead>
+        <thead><tr><th>Subject Name</th><th>Marks Obtained</th><th>Status</th></tr></thead>
         <tbody>
             <%
-                try {
-                    Class.forName("com.mysql.cj.jdbc.Driver");
-                    Connection con = DriverManager.getConnection("jdbc:mysql://localhost:3306/student_management", "root", "");
-                    
-                    // Complex Query to get Results AND calculate Global Rank
-                    String query = "SELECT * FROM (" +
-                                   "  SELECT s.name, s.student_id, sub.subject_name, r.marks, " +
-                                   "  RANK() OVER (ORDER BY (SELECT AVG(marks) FROM results WHERE student_id = s.student_id) DESC) as global_rank " +
-                                   "  FROM students s " +
-                                   "  JOIN results r ON s.student_id = r.student_id " +
-                                   "  JOIN subjects sub ON r.subject_id = sub.id" +
-                                   ") as ranked_data WHERE student_id = ?";
-                    
-                    PreparedStatement pst = con.prepareStatement(query);
-                    pst.setString(1, studentId);
-                    ResultSet rs = pst.executeQuery();
-                    
-                    while(rs.next()) {
-                        studentName = rs.getString("name");
-                        currentRank = rs.getInt("global_rank");
-                        double marks = rs.getDouble("marks");
-                        totalMarks += marks;
-                        subjectCount++;
+                while(rs.next()) {
+                    studentName = rs.getString("name");
+                    currentRank = rs.getInt("global_rank");
+                    double marks = rs.getDouble("marks");
+                    totalMarks += marks;
+                    subjectCount++;
             %>
                 <tr>
                     <td><%= rs.getString("subject_name") %></td>
                     <td><strong><%= marks %></strong> / 20</td>
-                    <td>
-                        <b style="color: <%= marks >= 10 ? "#27ae60" : "#e74c3c" %>">
-                            <%= marks >= 10 ? "Pass" : "Fail" %>
-                        </b>
-                    </td>
+                    <td><b style="color: <%= marks >= 10 ? "#27ae60" : "#e74c3c" %>"><%= marks >= 10 ? "Pass" : "Fail" %></b></td>
                 </tr>
-            <%
-                    }
-                    con.close();
-                } catch(Exception e) {
-                    out.println("Error: " + e.getMessage());
-                }
-            %>
+            <% } %>
         </tbody>
     </table>
 
     <div class="summary-box">
-        <div style="text-align: center;">
-            <span style="font-size: 12px; color: #bdc3c7;">STUDENT NAME</span>
-            <span class="stat-val"><%= studentName.isEmpty() ? "Not Found" : studentName %></span>
-        </div>
-        <div style="text-align: center;">
-            <span style="font-size: 12px; color: #bdc3c7;">SUBJECTS</span>
-            <span class="stat-val"><%= subjectCount %></span>
-        </div>
-        <div style="text-align: center;">
-            <span style="font-size: 12px; color: #bdc3c7;">OVERALL AVG</span>
-            <span class="stat-val"><%= (subjectCount > 0) ? String.format("%.2f", totalMarks / subjectCount) : "0.00" %></span>
-        </div>
+        <div style="text-align: center;"><span style="font-size: 12px; color: #bdc3c7;">STUDENT NAME</span><span class="stat-val"><%= studentName.isEmpty() ? "Not Found" : studentName %></span></div>
+        <% if (subjectCount == totalSystemSubjects && totalSystemSubjects > 0) { %>
+            <div style="text-align: center;"><span style="font-size: 12px; color: #bdc3c7;">OVERALL AVG</span><span class="stat-val"><%= String.format("%.2f", totalMarks / subjectCount) %></span></div>
+            <script>document.getElementById('rankPlaceholder').innerText = "Rank: #<%= currentRank %>";</script>
+        <% } else { %>
+            <div style="text-align: center;"><span style="font-size: 12px; color: #bdc3c7;">AVG UNAVAILABLE</span><span class="stat-val" style="color: #e74c3c;">Incomplete</span></div>
+            <script>document.getElementById('rankPlaceholder').innerText = "Rank: N/A";</script>
+        <% } %>
     </div>
 
-    <script>
-        document.getElementById('rankPlaceholder').innerText = "Rank: #<%= currentRank %>";
-    </script>
+    <% con.close(); } catch(Exception e) { out.println("Error: " + e.getMessage()); } %>
 
-    <a href="admin_dashboard.jsp" class="btn-back">← Back to Dashboard</a>
+    <%-- DYNAMIC BACK BUTTON --%>
+    <%
+        String backLink = "student_dashboard.jsp"; // Default
+        if ("admin".equals(userRole)) {
+            backLink = "admin_dashboard.jsp";
+        }
+    %>
+    <a href="<%= backLink %>" class="btn-back">← Back to Dashboard</a>
 </div>
-
 </body>
 </html>

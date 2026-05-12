@@ -1,10 +1,7 @@
 package com.app.servlets;
 
 import java.io.IOException;
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.PreparedStatement;
-
+import java.sql.*;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -17,18 +14,15 @@ public class AddDataServlet extends HttpServlet {
 
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
         String action = request.getParameter("action");
-        
-       
         String url = "jdbc:mysql://localhost:3306/student_management";
         String user = "root";
-        String password = "";
+        String dbPassword = "";
 
         try {
             Class.forName("com.mysql.cj.jdbc.Driver");
-            Connection con = DriverManager.getConnection(url, user, password);
+            Connection con = DriverManager.getConnection(url, user, dbPassword);
 
             if ("addStudent".equals(action)) {
-                
                 String studentId = request.getParameter("studentId");
                 String name = request.getParameter("studentName");
                 String pass = request.getParameter("password");
@@ -39,13 +33,11 @@ public class AddDataServlet extends HttpServlet {
                 pst.setString(2, name);
                 pst.setString(3, pass);
                 
-                int rowCount = pst.executeUpdate();
-                if (rowCount > 0) {
-                    request.setAttribute("message", "Student Registered Successfully!");
-                }
-            } 
-            else if ("addMarks".equals(action)) {
-                
+                pst.executeUpdate();
+                con.close();
+                response.sendRedirect("admin_dashboard.jsp?status=success");
+
+            } else if ("addMarks".equals(action)) {
                 String studentId = request.getParameter("studentId");
                 int subjectId = Integer.parseInt(request.getParameter("subjectId"));
                 double marks = Double.parseDouble(request.getParameter("marks"));
@@ -56,19 +48,17 @@ public class AddDataServlet extends HttpServlet {
                 pst.setInt(2, subjectId);
                 pst.setDouble(3, marks);
                 
-                int rowCount = pst.executeUpdate();
-                if (rowCount > 0) {
-                    request.setAttribute("message", "Marks Assigned Successfully!");
-                }
+                pst.executeUpdate();
+                con.close();
+                response.sendRedirect("admin_dashboard.jsp?status=success");
             }
 
-            con.close();
-           
-            request.getRequestDispatcher("admin_dashboard.jsp").forward(request, response);
-
+        } catch (java.sql.SQLIntegrityConstraintViolationException e) {
+            // for double mark insertion i added this to check 
+            response.sendRedirect("admin_dashboard.jsp?status=duplicate");
         } catch (Exception e) {
             e.printStackTrace();
-            response.getWriter().println("Error: " + e.getMessage());
+            response.sendRedirect("admin_dashboard.jsp?status=error");
         }
     }
 }

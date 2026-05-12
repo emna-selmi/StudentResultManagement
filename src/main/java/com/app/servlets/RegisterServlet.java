@@ -29,7 +29,7 @@ public class RegisterServlet extends HttpServlet {
             
             int result = pst.executeUpdate();
             if (result > 0) {
-                // Success: Redirect to login page
+                
                 response.sendRedirect("login.jsp?msg=success");
             }
             con.close();
